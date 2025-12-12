@@ -1,0 +1,25 @@
+import { selectPrimeForProfile, makeRsaKeyPairFromPrimes } from '../src/services';
+import { pohligHellmanTime, pollardPminusOne } from '../src/bench';
+
+jest.setTimeout(300000);
+
+test('compare small-safe vs large-smooth attack times', async () => {
+  const pSmall = await selectPrimeForProfile('low_power');
+  const pLarge = await selectPrimeForProfile('bad_large_smooth');
+
+  const q1 = await (await import('bigint-crypto-utils')).prime(64);
+  await makeRsaKeyPairFromPrimes(pSmall, q1);
+
+  const q2 = await (await import('bigint-crypto-utils')).prime(64);
+  await makeRsaKeyPairFromPrimes(pLarge, q2);
+
+  const pohSmall = await pohligHellmanTime(pSmall);
+  const pohLarge = await pohligHellmanTime(pLarge);
+
+  expect(pohSmall).toBeGreaterThanOrEqual(pohLarge - 100);
+
+  const qOther = await (await import('bigint-crypto-utils')).prime(64);
+  const Nbad = pLarge * qOther;
+  const pollard = await pollardPminusOne(Nbad, 500);
+  expect(pollard.timeMs).toBeLessThan(20000);
+});
